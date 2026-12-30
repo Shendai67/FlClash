@@ -54,6 +54,8 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version: ${{ env.GO_VERSION }}
+          cache: true
+          cache-dependency-path: concord/crates/tsnet/go/go.sum
 
       - name: Get Flutter Dependencies
         run: |
@@ -76,15 +78,19 @@ jobs:
         run: dart tool/package.dart android --arch arm64 --env stable --tag v0.9.7 -v
 
       - name: Rename custom APK
+        shell: bash
         run: |
           ls -la dist/
-          cp dist/FlClash-0.9.7-android-arm64-v8a.apk dist/FlClash-0.9.7-custom-arm64-v8a.apk
+          apk=$(find dist -maxdepth 1 -name '*.apk' | head -n 1)
+          test -n "$apk"
+          cp "$apk" dist/FlClash-0.9.7-custom-android-arm64.apk
+          ls -lh dist/FlClash-0.9.7-custom-android-arm64.apk
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
         with:
           name: flclash-custom-android-arm64
-          path: ./dist/FlClash-0.9.7-custom-arm64-v8a.apk
+          path: ./dist/FlClash-0.9.7-custom-android-arm64.apk
           overwrite: true
 
       - name: Publish Custom Release
@@ -96,6 +102,6 @@ jobs:
             基于 v0.9.7 定制编译（Android arm64-v8a，`.dev` 共存包名 `com.follow.clash.dev`）：
             - 移动端代理页右上角「定位」按钮替换为「重新测试延迟」按钮
             - 应用图标（桌面图标、启动页、通知栏及应用内图标）恢复为 v0.9.3 经典紫蓝版本
-          files: ./dist/FlClash-0.9.7-custom-arm64-v8a.apk
+          files: ./dist/FlClash-0.9.7-custom-android-arm64.apk
           prerelease: true
           make_latest: false
