@@ -1,0 +1,101 @@
+name: build-custom-android
+
+on:
+  push:
+    branches:
+      - custom-mobile
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  FLUTTER_VERSION: '3.50.3'
+  GO_VERSION: '1.27.3'
+  NDK_VERSION: r28c
+  CA_BUNDLE: cacert-2026-09-25.pem
+  CA_BUNDLE_SHA256: a41b5d356aea97a529fe27e0f7316d2f9d946d75927476cf9cf1b90637d00505
+
+jobs:
+  build-android-arm64:
+    name: Build Custom Android arm64 APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Setup NDK
+        uses: nttld/setup-ndk@v1
+        id: build-ndk
+        with:
+          ndk-version: ${{ env.NDK_VERSION }}
+          add-to-path: true
+          link-to-sdk: true
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
+      - name: Get Flutter Dependencies
+        run: |
+          flutter --version
+          flutter pub get
+
+      - name: Analyze modified proxies.dart
+        run: flutter analyze --no-fatal-infos lib/views/proxies/proxies.dart
+
+      - name: Fetch CA certificates
+        shell: bash
+        run: |
+          bundle=concord/assets/ca-certificates.crt
+          curl -fsSL --retry 3 -o "$bundle" "https://curl.se/ca/$CA_BUNDLE"
+          echo "$CA_BUNDLE_SHA256  $bundle" | sha256sum -c -
+
+      - name: Build Android arm64 APK
+        env:
+          ANDROID_NDK_HOME: ${{ steps.build-ndk.outputs.ndk-path }}
+        run: dart tool/package.dart android --arch arm64 --env stable --tag v0.9.7 -v
+
+      - name: Rename custom APK
+        run: |
+          ls -la dist/
+          cp dist/FlClash-0.9.7-android-arm64-v8a.apk dist/FlClash-0.9.7-custom-arm64-v8a.apk
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: flclash-custom-android-arm64
+          path: ./dist/FlClash-0.9.7-custom-arm64-v8a.apk
+          overwrite: true
+
+      - name: Publish Custom Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.9.7-custom
+          name: FlClash v0.9.7 Custom (Android arm64)
+          body: |
+            基于 v0.9.7 定制编译（Android arm64-v8a，`.dev` 共存包名 `com.follow.clash.dev`）：
+            - 移动端代理页右上角「定位」按钮替换为「重新测试延迟」按钮
+            - 应用图标（桌面图标、启动页、通知栏及应用内图标）恢复为 v0.9.3 经典紫蓝版本
+          files: ./dist/FlClash-0.9.7-custom-arm64-v8a.apk
+          prerelease: true
+          make_latest: false

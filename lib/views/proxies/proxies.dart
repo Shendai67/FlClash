@@ -164,12 +164,12 @@ class _ProxiesViewState extends ConsumerState<ProxiesView> {
       onPressed: () => _proxiesTabKey.currentState?.scrollToGroupSelected(),
       tooltip: context.appLocalizations.scrollToSelected,
     );
-    final delay = _isTab && (picker || !mobile) ? _delayAction() : null;
+    final delay = _isTab ? _delayAction() : null;
     return Scaffold(
       isLoading: isLoading || !isInit,
       resizeToAvoidBottomInset: false,
       searchActions: [if (_isTab) delay ?? locate],
-      iconActions: [?delay, if (_isTab && !picker) locate],
+      iconActions: [?delay, if (_isTab && !picker && !mobile) locate],
       menuItems: picker ? const [] : _buildMenuItems(context, style),
       title: context.appLocalizations.proxies,
       searchState: AppBarSearchState(onSearch: _onSearch),
